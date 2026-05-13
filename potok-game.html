@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Поток — игра для двоих</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400;500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --telo:#4a7c6f;--telo-l:#eaf4f1;--telo-d:#2d5247;
+  --energy:#c4622d;--energy-l:#fdf0e8;--energy-d:#8a3d18;
+  --kontakt:#5a4a8a;--kontakt-l:#f0edf8;--kontakt-d:#362d5c;
+  --kasanie:#8a4a6a;--kasanie-l:#f8edf3;--kasanie-d:#5c2d47;
+  --dark:#1a1512;--text:#2d2822;--muted:#8a8278;--border:#e8e2da;--bg:#faf8f5;--white:#fff;
+}
+html,body{height:100%;font-family:'Inter',sans-serif;background:var(--dark);color:var(--text);overflow-x:hidden;}
+.screen{display:none;min-height:100vh;flex-direction:column;}
+#s-game{display:none;height:100dvh;max-height:100dvh;flex-direction:column;overflow:hidden;}
+#s-game.active{display:flex;}
+
+.screen.active{display:flex;}
+
+/* ══ WELCOME ══ */
+#s-welcome{background:var(--dark);align-items:center;justify-content:center;text-align:center;padding:3rem 2rem;position:relative;overflow:hidden;}
+#s-welcome::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 25% 25%,rgba(74,124,111,.25),transparent 55%),radial-gradient(ellipse at 75% 75%,rgba(196,98,45,.2),transparent 55%),radial-gradient(ellipse at 60% 20%,rgba(90,74,138,.15),transparent 40%);pointer-events:none;}
+.w-inner{position:relative;z-index:1;max-width:420px;}
+.w-label{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:rgba(255,255,255,.35);margin-bottom:2rem;}
+.w-title{font-family:'Cormorant Garamond',serif;font-size:72px;font-weight:300;color:#fff;line-height:.88;letter-spacing:-2px;margin-bottom:.3rem;}
+.w-title em{display:block;font-style:italic;font-size:44px;color:rgba(255,255,255,.45);letter-spacing:-1px;margin-top:.15em;}
+.w-divider{width:40px;height:1px;background:rgba(255,255,255,.2);margin:1.75rem auto;}
+.w-text{font-size:15px;line-height:1.8;color:rgba(255,255,255,.5);font-weight:300;margin-bottom:2.5rem;}
+.w-text strong{color:rgba(255,255,255,.8);font-weight:400;}
+.w-decks{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:2.5rem;}
+.w-pill{padding:6px 16px;border-radius:20px;font-size:12px;border:1px solid;letter-spacing:.3px;}
+.w-pill.t{color:#7ecfc2;border-color:rgba(126,207,194,.3);background:rgba(126,207,194,.07);}
+.w-pill.e{color:#f0a070;border-color:rgba(240,160,112,.3);background:rgba(240,160,112,.07);}
+.w-pill.k{color:#b0a0e0;border-color:rgba(176,160,224,.3);background:rgba(176,160,224,.07);}
+.w-pill.s{color:#e0a0c0;border-color:rgba(224,160,192,.3);background:rgba(224,160,192,.07);}
+.w-cta{display:inline-block;padding:15px 44px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);border-radius:40px;color:#fff;font-size:14px;letter-spacing:1.5px;cursor:pointer;transition:all .3s;text-transform:uppercase;}
+.w-cta:hover{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.35);}
+
+/* ══ MODE ══ */
+#s-mode{background:var(--dark);padding:0;}
+.mode-top{padding:3rem 2rem 2rem;text-align:center;}
+.mode-top h2{font-family:'Cormorant Garamond',serif;font-size:36px;font-weight:300;color:#fff;margin-bottom:.75rem;}
+.mode-top p{font-size:14px;color:rgba(255,255,255,.4);line-height:1.7;max-width:320px;margin:0 auto;}
+.mode-cards{display:flex;flex-direction:column;gap:12px;padding:0 1.5rem 2rem;}
+.mcard{border-radius:20px;padding:1.75rem;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);transition:all .25s;position:relative;overflow:hidden;}
+.mcard:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15);}
+.mcard:active{transform:scale(.98);}
+.mcard-tag{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.35);margin-bottom:.75rem;}
+.mcard-title{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:300;color:#fff;margin-bottom:.5rem;}
+.mcard-desc{font-size:13px;color:rgba(255,255,255,.45);line-height:1.6;}
+.mcard-icon{position:absolute;right:1.5rem;top:50%;transform:translateY(-50%);font-size:28px;opacity:.4;}
+.mcard.spontan{border-color:rgba(196,98,45,.3);background:rgba(196,98,45,.07);}
+.mcard.spontan:hover{background:rgba(196,98,45,.13);}
+.mcard.manual{border-color:rgba(74,124,111,.3);background:rgba(74,124,111,.07);}
+.mcard.manual:hover{background:rgba(74,124,111,.13);}
+
+/* ══ PICK ══ */
+#s-pick{background:var(--bg);}
+.pick-head{background:var(--dark);padding:2.5rem 1.5rem 1.5rem;text-align:center;}
+.pick-head h2{font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:300;color:#fff;margin-bottom:.4rem;}
+.pick-head p{font-size:13px;color:rgba(255,255,255,.4);}
+.pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:1.25rem;}
+.dc{border-radius:18px;padding:1.25rem 1rem;cursor:pointer;transition:all .2s;border:2px solid transparent;position:relative;}
+.dc.telo{background:var(--telo-l);}
+.dc.energy{background:var(--energy-l);}
+.dc.kontakt{background:var(--kontakt-l);}
+.dc.kasanie{background:var(--kasanie-l);}
+.dc.selected.telo{border-color:var(--telo);}
+.dc.selected.energy{border-color:var(--energy);}
+.dc.selected.kontakt{border-color:var(--kontakt);}
+.dc.selected.kasanie{border-color:var(--kasanie);}
+.dc:active{transform:scale(.97);}
+.dchk{position:absolute;top:10px;right:10px;width:20px;height:20px;border-radius:50%;border:1.5px solid;display:flex;align-items:center;justify-content:center;font-size:10px;opacity:.25;transition:all .2s;}
+.dc.telo .dchk{border-color:var(--telo);color:var(--telo);}
+.dc.energy .dchk{border-color:var(--energy);color:var(--energy);}
+.dc.kontakt .dchk{border-color:var(--kontakt);color:var(--kontakt);}
+.dc.kasanie .dchk{border-color:var(--kasanie);color:var(--kasanie);}
+.dc.selected .dchk{opacity:1;}
+.dc.selected.telo .dchk{background:var(--telo);color:#fff;}
+.dc.selected.energy .dchk{background:var(--energy);color:#fff;}
+.dc.selected.kontakt .dchk{background:var(--kontakt);color:#fff;}
+.dc.selected.kasanie .dchk{background:var(--kasanie);color:#fff;}
+.demoji{font-size:26px;margin-bottom:8px;display:block;}
+.dname{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:400;margin-bottom:3px;}
+.dc.telo .dname{color:var(--telo);}
+.dc.energy .dname{color:var(--energy);}
+.dc.kontakt .dname{color:var(--kontakt);}
+.dc.kasanie .dname{color:var(--kasanie);}
+.dcnt{font-size:10px;color:var(--muted);margin-bottom:5px;}
+.ddesc{font-size:11px;line-height:1.5;color:var(--muted);}
+.pick-footer{padding:1rem 1.5rem 2rem;display:flex;flex-direction:column;gap:8px;}
+.btn-pri{width:100%;padding:15px;border-radius:13px;border:none;font-size:14px;font-family:'Inter',sans-serif;font-weight:500;cursor:pointer;transition:all .2s;background:var(--dark);color:#fff;}
+.btn-pri:disabled{opacity:.3;cursor:not-allowed;}
+.btn-sec{width:100%;padding:12px;border-radius:13px;border:1px solid var(--border);background:transparent;font-size:12px;font-family:'Inter',sans-serif;color:var(--muted);cursor:pointer;}
+
+/* ══ GAME ══ */
+#s-game{background:var(--bg);}
+.g-top{padding:.6rem 1rem .5rem;display:flex;align-items:center;justify-content:space-between;background:var(--white);border-bottom:1px solid var(--border);flex-shrink:0;}
+.g-top-left{display:flex;align-items:center;gap:8px;}
+.g-back{width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:transparent;cursor:pointer;font-size:14px;color:var(--muted);display:flex;align-items:center;justify-content:center;}
+.g-title{font-size:13px;font-weight:500;color:var(--text);}
+.g-prog{font-size:12px;color:var(--muted);}
+.route-strip{display:flex;align-items:center;gap:0;padding:.5rem 1rem;background:var(--white);border-bottom:1px solid var(--border);overflow-x:auto;flex-shrink:0;}
+.route-item{display:flex;align-items:center;gap:0;flex-shrink:0;}
+.route-dot{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;transition:all .2s;border:2px solid transparent;position:relative;}
+.route-dot.telo-dot{background:var(--telo-l);}
+.route-dot.energy-dot{background:var(--energy-l);}
+.route-dot.kontakt-dot{background:var(--kontakt-l);}
+.route-dot.kasanie-dot{background:var(--kasanie-l);}
+.route-dot.done{opacity:.45;}
+.route-dot.done::after{content:'✓';position:absolute;bottom:-2px;right:-2px;width:14px;height:14px;border-radius:50%;background:var(--dark);color:#fff;font-size:8px;display:flex;align-items:center;justify-content:center;}
+.route-dot.active.telo-dot{border-color:var(--telo);box-shadow:0 0 0 3px rgba(74,124,111,.2);}
+.route-dot.active.energy-dot{border-color:var(--energy);box-shadow:0 0 0 3px rgba(196,98,45,.2);}
+.route-dot.active.kontakt-dot{border-color:var(--kontakt);box-shadow:0 0 0 3px rgba(90,74,138,.2);}
+.route-dot.active.kasanie-dot{border-color:var(--kasanie);box-shadow:0 0 0 3px rgba(138,74,106,.2);}
+.route-line{width:20px;height:2px;background:var(--border);}
+.route-line.done-line{background:var(--dark);}
+.g-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:.75rem;overflow:hidden;}
+
+/* FLIP CARD */
+.g-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:.75rem;}
+.card-scene{
+  width:min(300px, calc((100dvh - 200px) * 5/7));
+  height:min(420px, calc(100dvh - 200px));
+  flex-shrink:0;
+  perspective:1400px;
+  cursor:pointer;
+}
+.card-scene:active{transform:scale(0.98);}
+.card-inner{
+  position:relative;
+  width:100%;
+  height:100%;
+  transform-style:preserve-3d;
+  transition:transform .65s cubic-bezier(.4,0,.2,1);
+}
+.card-scene.flipped .card-inner{transform:rotateY(180deg);}
+.card-face{
+  position:absolute;
+  inset:0;
+  border-radius:20px;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+.card-front{position:relative;}
+.card-back{
+  background:var(--white);
+  border:1px solid var(--border);
+  transform:rotateY(180deg);
+  padding:1.4rem;
+  position:relative;
+  overflow:hidden;
+}
+.shirt-bg{position:absolute;inset:0;}
+.shirt-telo{background:radial-gradient(ellipse at 40% 30%,#1a3d35 0%,#0d1f1a 100%);}
+.shirt-energy{background:radial-gradient(ellipse at 40% 30%,#3d1a10 0%,#1a0a06 100%);}
+.shirt-kontakt{background:radial-gradient(ellipse at 40% 30%,#1e1535 0%,#0d0a1a 100%);}
+.shirt-kasanie{background:radial-gradient(ellipse at 40% 30%,#2d0f1a 0%,#150509 100%);}
+.shirt-svg{position:absolute;inset:0;width:100%;height:100%;}
+.shirt-info{position:relative;z-index:2;padding:1.2rem 1rem .5rem;display:flex;flex-direction:column;align-items:center;text-align:center;}
+.shirt-emoji{font-size:28px;margin-bottom:.3rem;}
+.shirt-name{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:300;color:#fff;letter-spacing:.5px;}
+.shirt-sub{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.45);margin-top:4px;}
+.shirt-hint{margin-top:auto;padding:1rem;font-size:11px;color:rgba(255,255,255,.35);letter-spacing:.5px;text-align:center;}
+.pose-wrap{position:absolute;bottom:0;left:0;right:0;height:68%;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px;}
+.pose-wrap svg{filter:drop-shadow(0 0 14px rgba(255,255,255,0.18));}
+.back-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;font-weight:500;margin-bottom:1rem;}
+.back-label.telo{color:var(--telo);}
+.back-label.energy{color:var(--energy);}
+.back-label.kontakt{color:var(--kontakt);}
+.back-label.kasanie{color:var(--kasanie);}
+.back-main{font-family:'Cormorant Garamond',serif;font-size:15px;font-weight:400;line-height:1.6;color:var(--text);flex:1;overflow:hidden;}
+.csec{margin-bottom:.75rem;}
+.slabel{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:2px;}
+.stext{font-family:'Cormorant Garamond',serif;font-size:13px;line-height:1.5;color:var(--text);}
+.cdiv{height:1px;background:var(--border);margin:.6rem 0;}
+.ctime{font-size:10px;color:var(--muted);padding-top:.5rem;}
+.back-illus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+.back-illus svg{width:80%;opacity:0.07;}
+.g-bot{padding:.6rem 1rem 1rem;background:var(--white);border-top:1px solid var(--border);flex-shrink:0;}
+.g-btns{display:flex;gap:8px;margin-bottom:.5rem;}
+.gbtn{flex:1;padding:10px;border-radius:11px;border:1px solid var(--border);background:transparent;font-size:12px;font-family:'Inter',sans-serif;color:var(--text);cursor:pointer;transition:all .15s;}
+.gbtn:hover{background:var(--bg);}
+.gbtn.next{background:var(--dark);color:#fff;border-color:var(--dark);flex:2;}
+.gbtn.next:hover{background:#2d2822;}
+.pbar-wrap{display:flex;align-items:center;gap:10px;}
+.pbar-track{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.pbar-fill{height:100%;border-radius:2px;transition:width .4s ease;background:var(--dark);}
+.pbar-label{font-size:11px;color:var(--muted);min-width:36px;text-align:right;}
+
+/* ══ FINALE ══ */
+#s-finale{background:var(--dark);align-items:center;justify-content:center;text-align:center;padding:3rem 2rem;position:relative;overflow:hidden;}
+#s-finale::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 30% 40%,rgba(74,124,111,.3),transparent 55%),radial-gradient(ellipse at 70% 60%,rgba(138,74,106,.25),transparent 55%),radial-gradient(ellipse at 50% 20%,rgba(196,98,45,.15),transparent 40%);pointer-events:none;}
+.fin-inner{position:relative;z-index:1;max-width:380px;}
+.fin-art{margin-bottom:2rem;}
+.fin-art svg{width:120px;height:120px;opacity:.7;}
+.fin-label{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:rgba(255,255,255,.3);margin-bottom:1.25rem;}
+.fin-title{font-family:'Cormorant Garamond',serif;font-size:52px;font-weight:300;color:#fff;line-height:.95;letter-spacing:-1px;margin-bottom:1.5rem;}
+.fin-title em{display:block;font-style:italic;font-size:36px;color:rgba(255,255,255,.5);margin-top:.2em;}
+.fin-divider{width:40px;height:1px;background:rgba(255,255,255,.2);margin:1.5rem auto;}
+.fin-text{font-size:15px;line-height:1.85;color:rgba(255,255,255,.5);font-weight:300;margin-bottom:2.5rem;}
+.fin-text strong{color:rgba(255,255,255,.85);font-weight:400;}
+.fin-ritual{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:1.5rem;margin-bottom:2.5rem;}
+.fin-ritual-title{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.35);margin-bottom:.75rem;}
+.fin-ritual-text{font-family:'Cormorant Garamond',serif;font-size:18px;color:rgba(255,255,255,.7);line-height:1.65;font-style:italic;}
+.fin-btns{display:flex;flex-direction:column;gap:10px;}
+.fin-btn{padding:14px 32px;border-radius:40px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;transition:all .25s;letter-spacing:.5px;}
+.fin-btn.again{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;}
+.fin-btn.again:hover{background:rgba(255,255,255,.14);}
+.fin-btn.home{background:transparent;border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.4);}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+.anim{animation:fadeUp .35s ease forwards;}
+@keyframes cardFlipIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+.card-anim{animation:cardFlipIn .3s ease;}
+</style>
+</head>
+<body>
+
+<!-- WELCOME -->
+<div id="s-welcome" class="screen active">
+  <div class="w-inner">
+    <div class="w-label">Тренажёр близости для пары</div>
+    <div class="w-title">Поток<em>& близость</em></div>
+    <div class="w-divider"></div>
+    <div class="w-text">
+      Иногда между двумя людьми появляется расстояние.<br>
+      Не потому что что-то сломалось —<br>
+      просто жизнь идёт быстрее чем мы успеваем.<br><br>
+      <strong>Поток</strong> — это пространство чтобы замедлиться.<br>
+      Почувствовать друг друга снова.<br>
+      Без слов, без сценария — просто вы двое.
+    </div>
+    <div class="w-decks">
+      <span class="w-pill t">🌿 Тело</span>
+      <span class="w-pill e">🔥 Энергия</span>
+      <span class="w-pill k">💬 Контакт</span>
+      <span class="w-pill s">✋ Касание</span>
+    </div>
+    <div class="w-text" style="font-size:13px;margin-bottom:2.5rem;">
+      Четыре колоды — четыре пути к близости.<br>
+      <strong>Вы как пара — пятый элемент.</strong>
+    </div>
+    <button class="w-cta" onclick="goTo('s-mode')">Войти в поток</button>
+  </div>
+</div>
+
+<!-- MODE -->
+<div id="s-mode" class="screen">
+  <div class="mode-top">
+    <h2>Как хотите играть?</h2>
+    <p>Доверьтесь случаю — или выберите сами что хотите исследовать сегодня</p>
+  </div>
+  <div class="mode-cards">
+    <div class="mcard spontan" onclick="startSpontan()">
+      <div class="mcard-tag">Спонтанный режим</div>
+      <div class="mcard-title">Случайный выбор</div>
+      <div class="mcard-desc">Четыре карточки из разных колод откроются для вас — просто доверьтесь потоку</div>
+      <div class="mcard-icon">🎲</div>
+    </div>
+    <div class="mcard manual" onclick="goTo('s-pick')">
+      <div class="mcard-tag">Осознанный режим</div>
+      <div class="mcard-title">Выбрать колоды</div>
+      <div class="mcard-desc">Выберите какие темы хотите исследовать сегодня вечером</div>
+      <div class="mcard-icon">🌿</div>
+    </div>
+  </div>
+</div>
+
+<!-- PICK -->
+<div id="s-pick" class="screen">
+  <div class="pick-head">
+    <h2>Выберите колоды</h2>
+    <p>Выберите от 1 до 4 — получите столько карточек в маршруте</p>
+  </div>
+  <div class="pick-grid">
+    <div class="dc telo" onclick="toggleDeck('telo',this)">
+      <div class="dchk">✓</div>
+      <span class="demoji">🌿</span>
+      <div class="dname">Тело</div>
+      <div class="dcnt">35 карточек</div>
+      <div class="ddesc">Дыхание, движение, прикосновение</div>
+    </div>
+    <div class="dc energy" onclick="toggleDeck('energy',this)">
+      <div class="dchk">✓</div>
+      <span class="demoji">🔥</span>
+      <div class="dname">Энергия</div>
+      <div class="dcnt">35 карточек</div>
+      <div class="ddesc">Тантра, цигун, взгляд, звук</div>
+    </div>
+    <div class="dc kontakt" onclick="toggleDeck('kontakt',this)">
+      <div class="dchk">✓</div>
+      <span class="demoji">💬</span>
+      <div class="dname">Контакт</div>
+      <div class="dcnt">35 карточек</div>
+      <div class="ddesc">Слова, честность, игра, истории</div>
+    </div>
+    <div class="dc kasanie" onclick="toggleDeck('kasanie',this)">
+      <div class="dchk">✓</div>
+      <span class="demoji">✋</span>
+      <div class="dname">Касание</div>
+      <div class="dcnt">35 карточек</div>
+      <div class="ddesc">Зона · Способ · Энергия</div>
+    </div>
+  </div>
+  <div class="pick-footer">
+    <button class="btn-pri" id="btn-start-manual" onclick="startManual()" disabled>Выбери хотя бы одну</button>
+    <button class="btn-sec" onclick="goTo('s-mode')">← Назад</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="s-game" class="screen">
+  <div class="g-top">
+    <div class="g-top-left">
+      <button class="g-back" onclick="goTo('s-mode')">←</button>
+      <span class="g-title" id="g-title">Маршрут</span>
+    </div>
+    <span class="g-prog" id="g-prog">1 из 4</span>
+  </div>
+  <div class="route-strip" id="route-strip"></div>
+  <div class="g-body">
+    <div class="card-scene card-anim" id="fcard" onclick="flipCard()">
+      <div class="card-inner" id="finner">
+        <div class="card-face card-front" id="ffront">
+          <div class="shirt-bg shirt-telo" id="shirt-bg"></div>
+          <div class="shirt-info">
+            <div class="shirt-emoji" id="shirt-emoji">🌿</div>
+            <div class="shirt-name" id="shirt-name">Тело</div>
+            <div class="shirt-sub" id="shirt-sub">Карточка 1</div>
+          </div>
+          <div class="pose-wrap" id="pose-wrap"></div>
+          <div class="shirt-hint">коснитесь чтобы открыть</div>
+        </div>
+        <div class="card-face card-back" id="fback"></div>
+      </div>
+    </div>
+  </div>
+  <div class="g-bot">
+    <div class="g-btns">
+      <button class="gbtn" onclick="prevCard()">←</button>
+      <button class="gbtn next" onclick="nextCard()">Следующая →</button>
+    </div>
+    <div class="pbar-wrap">
+      <div class="pbar-track"><div class="pbar-fill" id="pbar" style="width:25%"></div></div>
+      <div class="pbar-label" id="pbar-label">1 / 4</div>
+    </div>
+  </div>
+</div>
+
+<!-- FINALE -->
+<div id="s-finale" class="screen">
+  <div class="fin-inner">
+    <div class="fin-art">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <g fill="white" opacity="0.6">
+          <circle cx="42" cy="32" r="12"/>
+          <path d="M31 47 Q42 43 53 47 L56 78 Q42 81 29 78Z"/>
+          <line x1="29" y1="78" x2="24" y2="108" stroke="white" stroke-width="6" stroke-linecap="round"/>
+          <line x1="56" y1="78" x2="60" y2="108" stroke="white" stroke-width="6" stroke-linecap="round"/>
+          <line x1="53" y1="56" x2="68" y2="66" stroke="white" stroke-width="5" stroke-linecap="round"/>
+          <line x1="31" y1="56" x2="20" y2="70" stroke="white" stroke-width="5" stroke-linecap="round"/>
+        </g>
+        <g fill="white" opacity="0.6">
+          <circle cx="78" cy="32" r="12"/>
+          <path d="M67 47 Q78 43 89 47 L91 78 Q78 81 65 78Z"/>
+          <line x1="65" y1="78" x2="62" y2="108" stroke="white" stroke-width="6" stroke-linecap="round"/>
+          <line x1="91" y1="78" x2="96" y2="108" stroke="white" stroke-width="6" stroke-linecap="round"/>
+          <line x1="67" y1="56" x2="52" y2="66" stroke="white" stroke-width="5" stroke-linecap="round"/>
+          <line x1="89" y1="56" x2="100" y2="70" stroke="white" stroke-width="5" stroke-linecap="round"/>
+        </g>
+        <circle cx="60" cy="68" r="5" fill="white" opacity="0.8"/>
+      </svg>
+    </div>
+    <div class="fin-label">Сессия завершена</div>
+    <div class="fin-title">Вы здесь<em>вместе</em></div>
+    <div class="fin-divider"></div>
+    <div class="fin-text">
+      Вы только что прошли через что-то важное.<br>
+      Не обязательно всё понимать —<br>
+      достаточно просто <strong>побыть рядом</strong>.<br><br>
+      Позвольте этому моменту остаться с вами.
+    </div>
+    <div class="fin-ritual">
+      <div class="fin-ritual-title">Финальный ритуал</div>
+      <div class="fin-ritual-text">
+        Закройте глаза. Положите руку на сердце — своё.<br>
+        Сделайте три вдоха вместе.<br>
+        Откройте глаза и просто посмотрите друг на друга.
+      </div>
+    </div>
+    <div class="fin-btns">
+      <button class="fin-btn again" onclick="playAgain()">Сыграть ещё раз</button>
+      <button class="fin-btn home" onclick="goTo('s-welcome')">На главную</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══ CARD FRONT ART (рубашка) ══
+const POSES = {
+  telo: [
+    // Волны дыхания + лист
+    `<svg class="shirt-svg" viewBox="0 0 360 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="gt1" cx="45%" cy="35%" r="60%">
+          <stop offset="0%" stop-color="#4a7c6f" stop-opacity="0.5"/>
+          <stop offset="100%" stop-color="#4a7c6f" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="160" cy="180" rx="200" ry="220" fill="url(#gt1)"/>
+      <path d="M20,220 C60,190 100,250 140,220 C180,190 220,250 260,220 C300,190 330,240 360,220" stroke="#6aaa9a" stroke-width="1.4" stroke-linecap="round" opacity="0.9"/>
+      <path d="M20,250 C60,220 100,280 140,250 C180,220 220,280 260,250 C300,220 330,270 360,250" stroke="#4a7c6f" stroke-width="1.1" stroke-linecap="round" opacity="0.7"/>
+      <path d="M20,280 C60,250 100,310 140,280 C180,250 220,310 260,280 C300,250 330,300 360,280" stroke="#4a7c6f" stroke-width="0.9" stroke-linecap="round" opacity="0.5"/>
+      <path d="M20,310 C60,280 100,340 140,310 C180,280 220,340 260,310 C300,280 330,330 360,310" stroke="#3a6a5f" stroke-width="0.7" stroke-linecap="round" opacity="0.35"/>
+      <ellipse cx="180" cy="115" rx="22" ry="48" fill="none" stroke="#6aaa9a" stroke-width="1.2" opacity="0.8"/>
+      <ellipse cx="180" cy="115" rx="12" ry="28" fill="#4a7c6f" opacity="0.25"/>
+      <line x1="180" y1="163" x2="180" y2="220" stroke="#4a7c6f" stroke-width="1" opacity="0.6"/>
+      <path d="M180,140 C168,128 152,132 150,144 C152,128 168,122 180,140Z" fill="#4a7c6f" opacity="0.55"/>
+      <path d="M180,140 C192,128 208,132 210,144 C208,128 192,122 180,140Z" fill="#6aaa9a" opacity="0.45"/>
+      <circle cx="180" cy="380" r="7" fill="none" stroke="#4a7c6f" stroke-width="1" opacity="0.6"/>
+      <circle cx="180" cy="380" r="20" fill="none" stroke="#4a7c6f" stroke-width="0.6" opacity="0.3"/>
+      <circle cx="180" cy="380" r="35" fill="none" stroke="#4a7c6f" stroke-width="0.4" opacity="0.2"/>
+      <path d="M55,55 L58,66 L69,69 L58,72 L55,83 L52,72 L41,69 L52,66Z" fill="#6aaa9a" opacity="0.8"/>
+      <circle cx="295" cy="68" r="2.5" fill="#4a7c6f" opacity="0.7"/>
+      <circle cx="60" cy="400" r="2" fill="#4a7c6f" opacity="0.4"/>
+      <circle cx="310" cy="380" r="1.5" fill="#6aaa9a" opacity="0.35"/>
+    </svg>`,
+    // Спираль + волны
+    `<svg class="shirt-svg" viewBox="0 0 360 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="gt2" cx="50%" cy="40%" r="55%">
+          <stop offset="0%" stop-color="#4a7c6f" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#4a7c6f" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="180" cy="200" rx="180" ry="210" fill="url(#gt2)"/>
+      <path d="M180,420 C200,380 230,340 210,300 C190,260 150,250 145,210 C140,170 165,145 180,115 C195,85 200,55 180,40" fill="none" stroke="#6aaa9a" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+      <path d="M180,420 C160,380 130,340 150,300 C170,260 210,250 215,210 C220,170 195,145 180,115" fill="none" stroke="#4a7c6f" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+      <circle cx="180" cy="370" r="6" fill="#4a7c6f" opacity="0.7"/>
+      <circle cx="180" cy="310" r="6" fill="#4a7c6f" opacity="0.6"/>
+      <circle cx="180" cy="250" r="6" fill="#6aaa9a" opacity="0.7"/>
+      <circle cx="180" cy="190" r="6" fill="#6aaa9a" opacity="0.6"/>
+      <circle cx="180" cy="130" r="7" fill="#7abcaa" opacity="0.8"/>
+      <circle cx="180" cy="130" r="14" fill="none" stroke="#7abcaa" stroke-width="0.8" opacity="0.4"/>
+      <path d="M60,200 L300,200" stroke="#4a7c6f" stroke-width="0.5" opacity="0.2"/>
+      <circle cx="295" cy="75" r="2" fill="#6aaa9a" opacity="0.6"/>
+      <path d="M52,60 L54,67 L61,69 L54,71 L52,78 L50,71 L43,69 L50,67Z" fill="#4a7c6f" opacity="0.7"/>
+    </svg>`,
+  ],
+  energy: [
+    // Спираль кундалини с чакрами
+    `<svg class="shirt-svg" viewBox="0 0 360 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="ge1" cx="50%" cy="40%" r="60%">
+          <stop offset="0%" stop-color="#c4622d" stop-opacity="0.5"/>
+          <stop offset="100%" stop-color="#c4622d" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="180" cy="200" rx="190" ry="220" fill="url(#ge1)"/>
+      <path d="M180,450 C205,410 235,370 215,325 C195,280 155,265 148,225 C141,185 165,158 180,125 C195,92 198,58 180,40"
+        fill="none" stroke="#e88a55" stroke-width="2.5" stroke-linecap="round" opacity="0.9"/>
+      <path d="M180,450 C155,410 125,370 145,325 C165,280 205,265 212,225 C219,185 195,158 180,125"
+        fill="none" stroke="#c4622d" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+      <circle cx="180" cy="420" r="7" fill="#8a3d18" opacity="0.9"/>
+      <circle cx="180" cy="420" r="13" fill="none" stroke="#8a3d18" stroke-width="1" opacity="0.4"/>
+      <circle cx="180" cy="350" r="7" fill="#a04820" opacity="0.85"/>
+      <circle cx="180" cy="350" r="13" fill="none" stroke="#a04820" stroke-width="1" opacity="0.4"/>
+      <circle cx="180" cy="280" r="7" fill="#c4622d" opacity="0.85"/>
+      <circle cx="180" cy="280" r="13" fill="none" stroke="#c4622d" stroke-width="1" opacity="0.4"/>
+      <circle cx="180" cy="210" r="7" fill="#d4804a" opacity="0.85"/>
+      <circle cx="180" cy="210" r="13" fill="none" stroke="#d4804a" stroke-width="1" opacity="0.4"/>
+      <circle cx="180" cy="140" r="7" fill="#e88a55" opacity="0.9"/>
+      <circle cx="180" cy="140" r="14" fill="none" stroke="#e88a55" stroke-width="1.2" opacity="0.5"/>
+      <circle cx="180" cy="140" r="22" fill="none" stroke="#e88a55" stroke-width="0.6" opacity="0.25"/>
+      <path d="M80,350 C110,342 145,356 180,350 C215,344 250,358 280,350" fill="none" stroke="#c4622d" stroke-width="0.7" opacity="0.4"/>
+      <path d="M80,280 C110,272 145,286 180,280 C215,274 250,288 280,280" fill="none" stroke="#c4622d" stroke-width="0.7" opacity="0.35"/>
+      <path d="M80,210 C110,202 145,216 180,210 C215,204 250,218 280,210" fill="none" stroke="#d4804a" stroke-width="0.7" opacity="0.3"/>
+      <path d="M48,55 L51,65 L61,68 L51,71 L48,81 L45,71 L35,68 L45,65Z" fill="#e88a55" opacity="0.85"/>
+      <path d="M296,48 L298,55 L305,57 L298,59 L296,66 L294,59 L287,57 L294,55Z" fill="#c4622d" opacity="0.6"/>
+      <circle cx="55" cy="400" r="2" fill="#c4622d" opacity="0.4"/>
+      <circle cx="305" cy="390" r="1.5" fill="#e88a55" opacity="0.35"/>
+    </svg>`,
+    // Луна + энергетические кольца
+    `<svg class="shirt-svg" viewBox="0 0 360 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="ge2" cx="45%" cy="35%" r="55%">
+          <stop offset="0%" stop-color="#c4622d" stop-opacity="0.4"/>
+          <stop offset="100%" stop-color="#c4622d" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="165" cy="190" rx="180" ry="210" fill="url(#ge2)"/>
+      <circle cx="180" cy="140" r="65" fill="none" stroke="#e88a55" stroke-width="1" opacity="0.5"/>
+      <circle cx="205" cy="125" r="52" fill="#0f0a06"/>
+      <path d="M148,105 C138,118 137,158 148,170 C132,158 126,138 128,120 C130,105 138,97 148,105Z" fill="#e88a55" opacity="0.2"/>
+      <circle cx="180" cy="300" r="80" fill="none" stroke="#c4622d" stroke-width="0.8" opacity="0.4"/>
+      <circle cx="180" cy="300" r="55" fill="none" stroke="#c4622d" stroke-width="0.6" opacity="0.3"/>
+      <circle cx="180" cy="300" r="30" fill="none" stroke="#e88a55" stroke-width="0.8" opacity="0.35"/>
+      <circle cx="180" cy="300" r="8" fill="#c4622d" opacity="0.6"/>
+      <path d="M180,205 C195,235 215,265 205,295" fill="none" stroke="#e88a55" stroke-width="1" opacity="0.5"/>
+      <path d="M180,205 C165,235 145,265 155,295" fill="none" stroke="#c4622d" stroke-width="1" opacity="0.4"/>
+      <path d="M48,55 L51,65 L61,68 L51,71 L48,81 L45,71 L35,68 L45,65Z" fill="#e88a55" opacity="0.85"/>
+      <circle cx="298" cy="68" r="2.5" fill="#e88a55" opacity="0.6"/>
+      <circle cx="55" cy="420" r="2" fill="#c4622d" opacity="0.4"/>
+    </svg>`,
+  ],
+  kontakt: [
+    // Vesica Piscis — два круга, пятый элемент
+    `<svg class="shirt-svg" viewBox="0 0 360 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="gk1" cx="50%" cy="45%" r="55%">
+          <stop offset="0%" stop-color="#5a4a8a" stop-opacity="0.5"/>
+          <stop offset="100%" stop-color="#5a4a8a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="180" cy="240" rx="190" ry="210" fill="url(#gk1)"/>
+      <circle cx="140" cy="240" r="95" fill="none" stroke="#5a4a8a" stroke-width="1.3" opacity="0.8"/>
+      <circle cx="220" cy="240" r="95" fill="none" stroke="#8070c0" stroke-width="1.3" opacity="0.8"/>
+      <path d="M180,148 C208,170 208,310 180,332 C152,310 152,170 180,148Z" fill="#5a4a8a" opacity="0.12"/>
+      <path d="M180,148 C208,170 208,310 180,332 C152,310 152,170 180,148Z" fill="none" stroke="#b0a0e0" stroke-width="1" opacity="0.6"/>
+      <circle cx="140" cy="240" r="120" fill="none" stroke="#5a4a8a" stroke-width="0.5" opacity="0.2"/>
+      <circle cx="220" cy="240" r="120" fill="none" stroke="#8070c0" stroke-width="0.5" opacity="0.2"/>
+      <circle cx="180" cy="240" r="6" fill="#b0a0e0" opacity="0.9"/>
+      <circle cx="180" cy="240" r="16" fill="none" stroke="#b0a0e0" stroke-width="0.8" opacity="0.4"/>
+      <circle cx="180" cy="240" r="30" fill="none" stroke="#8070c0" stroke-width="0.4" opacity="0.2"/>
+      <circle cx="140" cy="145" r="4" fill="#5a4a8a" opacity="0.7"/>
+      <circle cx="220" cy="145" r="4" fill="#8070c0" opacity="0.7"/>
+      <circle cx="140" cy="335" r="4" fill="#5a4a8a" opacity="0.7"/>
+      <circle cx="220" cy="335" r="4" fill="#8070c0" opacity="0.7"/>
+      <circle cx="45" cy="240" r="3.5" fill="#5a4a8a" opacity="0.55"/>
+      <circle cx="315" cy="240" r="3.5" fill="#8070c0" opacity="0.55"/>
+      <path d="M48,55 L51,65 L61,68 L51,71 L48,81 L45,71 L35,68 L45,65Z" fill="#8070c0" opacity="0.75"/>
+      <path d="M296,50 L298,57 L305,59 L298,61 L296,68 L294,61 L287,59 L294,57Z" fill="#b0a0e0" opacity="0.55"/>
+      <circle cx="55" cy="420" r="2" fill="#5a4a8a" opacity="0.4"/>
+      <circle cx="305" cy="70" r="1.5" fill="#8070c0" opacity="0.5"/>
+    </svg>`,
+    // Луна + созвездие
+    `<svg class="shirt-svg" viewBox="0 0 360 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="gk2" cx="45%" cy="35%" r="55%">
+          <stop offset="0%" stop-color="#5a4a8a" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#5a4a8a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="165" cy="190" rx="185" ry="215" fill="url(#gk2)"/>
+      <circle cx="180" cy="130" r="58" fill="none" stroke="#8070c0" stroke-width="0.9" opacity="0.6"/>
+      <circle cx="203" cy="116" r="48" fill="#120d20"/>
+      <path d="M152,98 C144,112 143,148 152,160 C138,148 133,130 135,114 C137,100 144,93 152,98Z" fill="#b0a0e0" opacity="0.18"/>
+      <circle cx="100" cy="270" r="3.5" fill="#8070c0" opacity="0.8"/>
+      <circle cx="145" cy="310" r="3" fill="#8070c0" opacity="0.7"/>
+      <circle cx="200" cy="290" r="3.5" fill="#b0a0e0" opacity="0.75"/>
+      <circle cx="250" cy="330" r="3" fill="#8070c0" opacity="0.65"/>
+      <circle cx="180" cy="360" r="4" fill="#b0a0e0" opacity="0.8"/>
+      <circle cx="130" cy="380" r="2.5" fill="#8070c0" opacity="0.6"/>
+      <circle cx="225" cy="400" r="2.5" fill="#8070c0" opacity="0.55"/>
+      <line x1="100" y1="270" x2="145" y2="310" stroke="#8070c0" stroke-width="0.7" opacity="0.4"/>
+      <line x1="145" y1="310" x2="200" y2="290" stroke="#8070c0" stroke-width="0.7" opacity="0.4"/>
+      <line x1="200" y1="290" x2="250" y2="330" stroke="#8070c0" stroke-width="0.7" opacity="0.35"/>
+      <line x1="200" y1="290" x2="180" y2="360" stroke="#8070c0" stroke-width="0.7" opacity="0.35"/>
+      <line x1="180" y1="360" x2="130" y2="380" stroke="#8070c0" stroke-width="0.7" opacity="0.3"/>
+      <line x1="180" y1="360" x2="225" y2="400" stroke="#8070c0" stroke-width="0.7" opacity="0.3"/>
+      <path d="M48,50 L51,60 L61,63 L51,66 L48,76 L45,66 L35,63 L45,60Z" fill="#b0a0e0" opacity="0.8"/>
+      <circle cx="298" cy="62" r="2" fill="#8070c0" opacity="0.55"/>
+    </svg>`,
+  ],
+  kasanie: [
+    // Луна + концентрические круги + звёзды
+    `<svg class="shirt-svg" viewBox="0 0 360 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="gka1" cx="45%" cy="38%" r="58%">
+          <stop offset="0%" stop-color="#8a4a6a" stop-opacity="0.5"/>
+          <stop offset="100%" stop-color="#8a4a6a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="165" cy="210" rx="190" ry="215" fill="url(#gka1)"/>
+      <circle cx="178" cy="130" r="60" fill="#100810"/>
+      <circle cx="178" cy="130" r="65" fill="none" stroke="#c9a0b8" stroke-width="0.9" opacity="0.6"/>
+      <circle cx="200" cy="115" r="50" fill="#0d0609"/>
+      <path d="M150,100 C141,114 140,152 150,165 C135,152 130,133 132,116 C134,101 142,94 150,100Z" fill="#c9a0b8" opacity="0.2"/>
+      <circle cx="178" cy="320" r="25" fill="none" stroke="#8a4a6a" stroke-width="1" opacity="0.6"/>
+      <circle cx="178" cy="320" r="48" fill="none" stroke="#8a4a6a" stroke-width="0.7" opacity="0.45"/>
+      <circle cx="178" cy="320" r="72" fill="none" stroke="#8a4a6a" stroke-width="0.5" opacity="0.3"/>
+      <circle cx="178" cy="320" r="95" fill="none" stroke="#8a4a6a" stroke-width="0.4" opacity="0.18"/>
+      <circle cx="178" cy="320" r="7" fill="#c9a0b8" opacity="0.7"/>
+      <path d="M178,195 C190,225 205,268 196,298" fill="none" stroke="#c9a0b8" stroke-width="1" opacity="0.5"/>
+      <path d="M178,195 C166,225 151,268 160,298" fill="none" stroke="#8a4a6a" stroke-width="1" opacity="0.4"/>
+      <path d="M48,52 L51,62 L61,65 L51,68 L48,78 L45,68 L35,65 L45,62Z" fill="#c9a0b8" opacity="0.85"/>
+      <path d="M295,46 L297,53 L304,55 L297,57 L295,64 L293,57 L286,55 L293,53Z" fill="#8a4a6a" opacity="0.6"/>
+      <circle cx="55" cy="420" r="2" fill="#8a4a6a" opacity="0.4"/>
+      <circle cx="50" cy="200" r="1.5" fill="#c9a0b8" opacity="0.5"/>
+      <circle cx="305" cy="180" r="2" fill="#8a4a6a" opacity="0.4"/>
+    </svg>`,
+    // Нити + звёзды
+    `<svg class="shirt-svg" viewBox="0 0 360 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="gka2" cx="50%" cy="42%" r="55%">
+          <stop offset="0%" stop-color="#8a4a6a" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#8a4a6a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="180" cy="220" rx="185" ry="210" fill="url(#gka2)"/>
+      <path d="M80,100 C120,140 160,100 180,140 C200,180 240,140 280,180 C260,220 220,200 200,240 C180,280 200,320 180,360 C160,400 120,380 100,420"
+        fill="none" stroke="#c9a0b8" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>
+      <path d="M280,100 C240,140 200,100 180,140 C160,180 120,140 80,180 C100,220 140,200 160,240 C180,280 160,320 180,360 C200,400 240,380 260,420"
+        fill="none" stroke="#8a4a6a" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+      <circle cx="180" cy="140" r="5" fill="#c9a0b8" opacity="0.7"/>
+      <circle cx="180" cy="240" r="5" fill="#c9a0b8" opacity="0.65"/>
+      <circle cx="180" cy="340" r="5" fill="#c9a0b8" opacity="0.6"/>
+      <path d="M48,52 L51,62 L61,65 L51,68 L48,78 L45,68 L35,65 L45,62Z" fill="#c9a0b8" opacity="0.8"/>
+      <path d="M296,48 L298,55 L305,57 L298,59 L296,66 L294,59 L287,57 L294,55Z" fill="#8a4a6a" opacity="0.6"/>
+      <circle cx="55" cy="415" r="2" fill="#8a4a6a" opacity="0.45"/>
+      <circle cx="308" cy="400" r="1.5" fill="#c9a0b8" opacity="0.35"/>
+    </svg>`,
+  ],
+};
+
+// ══ BACK CARD GHOST SYMBOLS ══
+const BACK_ILLUS = {
+  telo: [`<svg viewBox="0 0 200 200" fill="none">
+    <path d="M20,100 C50,70 90,130 100,100 C110,70 150,130 180,100" stroke="#4a7c6f" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M20,120 C50,90 90,150 100,120 C110,90 150,150 180,120" stroke="#4a7c6f" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
+    <ellipse cx="100" cy="55" rx="14" ry="30" fill="none" stroke="#4a7c6f" stroke-width="1.2"/>
+    <path d="M100,85 L100,100" stroke="#4a7c6f" stroke-width="1"/>
+    <circle cx="100" cy="145" r="18" fill="none" stroke="#4a7c6f" stroke-width="1"/>
+    <circle cx="100" cy="145" r="6" fill="none" stroke="#4a7c6f" stroke-width="1"/>
+  </svg>`],
+  energy: [`<svg viewBox="0 0 200 200" fill="none">
+    <path d="M100,185 C115,160 135,135 120,108 C105,82 80,75 78,50 C76,28 90,15 100,10"
+      stroke="#c4622d" stroke-width="2" stroke-linecap="round"/>
+    <path d="M100,185 C85,160 65,135 80,108 C95,82 120,75 122,50"
+      stroke="#e88a55" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+    <circle cx="100" cy="160" r="5" fill="#8a3d18" opacity="0.8"/>
+    <circle cx="100" cy="125" r="5" fill="#c4622d" opacity="0.8"/>
+    <circle cx="100" cy="90" r="5" fill="#e88a55" opacity="0.8"/>
+    <circle cx="100" cy="55" r="6" fill="#e88a55" opacity="0.9"/>
+    <circle cx="100" cy="55" r="11" fill="none" stroke="#e88a55" stroke-width="0.8" opacity="0.5"/>
+  </svg>`],
+  kontakt: [`<svg viewBox="0 0 200 200" fill="none">
+    <circle cx="80" cy="100" r="55" stroke="#5a4a8a" stroke-width="1.2" opacity="0.8"/>
+    <circle cx="120" cy="100" r="55" stroke="#8070c0" stroke-width="1.2" opacity="0.8"/>
+    <path d="M100,48 C120,65 120,135 100,152 C80,135 80,65 100,48Z" fill="none" stroke="#b0a0e0" stroke-width="0.9"/>
+    <circle cx="100" cy="100" r="5" fill="#b0a0e0" opacity="0.9"/>
+  </svg>`],
+  kasanie: [`<svg viewBox="0 0 200 200" fill="none">
+    <circle cx="100" cy="80" r="42" fill="none" stroke="#8a4a6a" stroke-width="0.9" opacity="0.7"/>
+    <circle cx="114" cy="68" r="34" fill="none" stroke="#8a4a6a" stroke-width="0.7" opacity="0.4"/>
+    <path d="M72,62 C64,74 63,100 72,110 C60,100 56,82 58,68 C60,56 66,50 72,62Z" fill="#c9a0b8" opacity="0.2"/>
+    <circle cx="100" cy="140" r="22" fill="none" stroke="#8a4a6a" stroke-width="1"/>
+    <circle cx="100" cy="140" r="10" fill="none" stroke="#8a4a6a" stroke-width="0.8"/>
+    <circle cx="100" cy="140" r="4" fill="#c9a0b8" opacity="0.6"/>
+    <path d="M100,102 L100,118" stroke="#8a4a6a" stroke-width="0.9"/>
+  </svg>`],
+};
+
+function getPose(dk){
+  const pool = POSES[dk] || POSES.telo;
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+const DECKS = {
+  telo:{name:'Тело',emoji:'🌿',color:'telo',
+    cards:[
+    'Сядьте друг напротив друга. Синхронизируйте дыхание — вдох вместе, выдох вместе. 3 минуты молча, только дыхание и взгляд.',
+    'Один дышит, второй кладёт руку на грудь партнёра и просто чувствует его ритм. 2 минуты — потом меняетесь.',
+    'Дыхание волной: на вдохе живот → грудь → плечи, на выдохе обратно. Делайте вместе, глядя друг на друга.',
+    'Огненное дыхание — короткие быстрые выдохи через нос, 30 раз. Потом пауза, задержка, почувствуйте тело. Поделитесь что ощутили.',
+    'Встаньте рядом. Начните медленно раскачиваться — как деревья на ветру. Постепенно найдите общий ритм без слов.',
+    'Суфийское кружение: каждый кружится на месте медленно, 1–2 минуты. Остановитесь, закройте глаза, почувствуйте как земля держит тело.',
+    'Движение из центра: положите руку на живот. Начните двигаться только оттуда — руки, ноги, голова следуют за этим центром.',
+    'Один ведёт — двигает руками в воздухе медленно. Второй следует как зеркало на расстоянии 30 см. 3 минуты — меняетесь.',
+    'Цигун-встряска: слегка согните колени, расслабьте всё тело и начните мелко дрожать — от стоп вверх. 2 минуты. Это сбрасывает напряжение.',
+    'Встаньте спиной к спине. Почувствуйте тепло друг друга. Подстройте дыхание. Просто стойте 3 минуты — без слов.',
+    'Один садится, второй очень медленно проводит пальцами по плечам и шее. Тишина. 4 минуты — меняетесь.',
+    'Ладонь к ладони — не держитесь, просто соприкосновение. Закройте глаза. Почувствуйте тепло, пульс, давление. 3 минуты.',
+    'Один ложится, второй кладёт обе ладони на живот партнёра — без движения. Только тепло и вес рук. 5 минут — меняетесь.',
+    'Объятие стоя — найдите позицию в которой обоим максимально комфортно. Замрите. Почувствуйте как дыхание партнёра меняет ваше тело. 5 минут.',
+    'Один рисует пальцем узоры на спине партнёра — очень медленно. Второй угадывает что это. Меняетесь.',
+    'Контактная импровизация: найдите точку соприкосновения и двигайтесь не теряя контакта. Без слов, 5 минут.',
+    'Звук как прикосновение: один тихо произносит «ммм» рядом с ухом, затылком, плечом партнёра. Второй чувствует вибрацию. Меняетесь.',
+    'Сканирование тела: один медленно называет части тела снизу вверх. Второй направляет туда внимание и дышит. Потом меняетесь.',
+    'Крия пробуждения: лёгкие постукивания по всему телу — стопы, ноги, живот, руки, грудь. Потом замрите и почувствуйте как тело гудит.',
+    'Один говорит: «Положи руку туда, где тебе сейчас нужно тепло». Партнёр кладёт. Тишина 3 минуты. Меняетесь.',
+    'Один ведёт партнёра с закрытыми глазами по комнате — очень медленно, одной рукой. Полная ответственность. 5 минут — меняетесь.',
+    'Синхронный поклон: встаньте напротив. Медленно, одновременно наклоняйтесь вперёд. Смотрите в глаза до последнего момента.',
+    'Лягте рядом, не касаясь. 5 минут тишины. Просто дышите и чувствуйте присутствие рядом. Потом поделитесь одним словом.',
+    'Кундалини-танец: встаньте, закройте глаза и позвольте телу двигаться так, как оно само хочет. 5 минут.',
+    'Погладь тело партнёра от стоп до макушки — очень медленно, как будто первый раз. Партнёр просто дышит и чувствует.',
+    'Крия: быстрые вдох-выдох через нос 1 минуту вместе. Потом задержите дыхание. Почувствуйте как тело наполнено жизнью.',
+    'Один ложится. Второй сидит рядом и просто наблюдает — с любовью и вниманием. 5 минут. Потом меняетесь.',
+    'Встаньте босиком. Медленно перекатывайтесь с пятки на носок вместе, синхронно. Почувствуйте землю и партнёра рядом.',
+    'Найдите в теле место где сейчас больше всего напряжение. Покажите партнёру жестом. Партнёр кладёт руку туда и просто держит.',
+    'Падение доверия: один стоит спиной, расслабляется и начинает медленно падать назад — партнёр ловит. 5 раз.',
+  ]},
+  energy:{name:'Энергия',emoji:'🔥',color:'energy',
+    cards:[
+    'Сядьте напротив. Закройте глаза. Сделайте 7 глубоких вдохов — каждый раз представляйте как энергия поднимается от основания позвоночника вверх. Откройте глаза одновременно.',
+    'Дыхание огня вместе: 40 быстрых выдохов через нос синхронно. После — задержка на вдохе. Почувствуйте покалывание в ладонях. Поделитесь ощущением.',
+    'Поднесите ладони на расстояние 3–5 см — не касаясь. Медленно сближайте и отдаляйте. Почувствуйте сопротивление и тепло между ладонями.',
+    'Один представляет что из его ладоней течёт тёплый золотой свет. Медленно проводит руками в 5 см над телом партнёра. Партнёр говорит где чувствует тепло. Меняетесь.',
+    'Цигун-шар: вместе «лепите» воображаемый шар энергии между ладонями — передавайте друг другу, ощущайте его вес и тепло. 5 минут.',
+    'Соедините ладони — правая к левой партнёра. Закройте глаза. Представьте что энергия течёт по кругу через вас обоих. 5 минут.',
+    'Один кладёт руку на сердечный центр партнёра. Второй кладёт руку поверх. Оба направляют дыхание в это место. Молча. 5 минут — меняетесь.',
+    'Смотрите друг другу в левый глаз — не моргая. Левый глаз — вход в душу в тантрической традиции. Минимум 3 минуты молча.',
+    'Взгляд с мягким фокусом: расфокусируйте взгляд — смотрите как бы сквозь партнёра. 3 минуты. Потом поделитесь что почувствовали.',
+    'Вместе произносите звук «А» на выдохе — долго, на одной ноте. Почувствуйте вибрацию в груди. 7 раз. Потом тишина.',
+    'Один произносит низкий звук «ОМ» прямо в ухо партнёру — очень тихо. Партнёр чувствует вибрацию. 3 раза. Меняетесь.',
+    'Зикр-дыхание: на вдохе мысленно «ХУ», на выдохе вслух тихое «У». Вместе 3 минуты. Это суфийская практика пробуждения сердца.',
+    'Стоя, медленно поднимайте руки вверх на вдохе — как будто тянете энергию от земли. На выдохе — медленно опускайте. 7 раз синхронно.',
+    'Кундалини-волна: сидя, начните раскачиваться вперёд-назад от копчика. Волна поднимается по позвоночнику в голову. 3 минуты — сначала каждый сам, потом синхронно.',
+    'Встряхивание: стоя, мелко вибрируйте всем телом. 2 минуты. Потом замрите и почувствуйте тишину в теле.',
+    'Направьте внимание в область таза. Сделайте 10 медленных вдохов — на каждом представляйте как там рождается тепло. Поделитесь ощущением.',
+    'Мула-бандха: лёгкое сжатие мышц тазового дна на вдохе — задержка 3 секунды — отпустите на выдохе. 10 раз вместе.',
+    'Медленный танец: встаньте очень близко, двигайтесь от бёдер — очень медленно, без музыки. Всё внимание на контакт тел и дыхание. 5 минут.',
+    'Дыхание дракона: глубокий вдох в живот — задержка — медленный выдох через приоткрытый рот. Представляйте как выдыхаете огонь. 7 раз вместе.',
+    'Сядьте спиной к спине. Почувствуйте тепло и энергию друг друга. Дышите синхронно 5 минут.',
+    'Встаньте лицом друг к другу. Приложите правую ладонь к сердцу партнёра. Он кладёт свою на ваше. Закройте глаза. 5 минут тишины.',
+    'Тантрическое приветствие: встаньте напротив, сложите руки у сердца и поклонитесь. Потом медленно поднимите взгляд — прямо в глаза партнёру.',
+    'Дыхание льва: глубокий вдох — потом выдох с открытым ртом и языком наружу, с звуком «хаааа». 5 раз вместе.',
+    'Энергетический душ: проведите руками сверху вниз вдоль своего тела — в 5–10 см, не касаясь. Смахивайте усталость. Потом сделайте то же для партнёра.',
+    'Тантрическая медитация: сядьте напротив, колени касаются. Закройте глаза. Представьте золотую нить между вашими сердцами. 7 минут.',
+    'Один кладёт руку на затылок партнёра — очень мягко. Второй закрывает глаза, голова становится тяжёлой. 3 минуты — меняетесь.',
+    'Крия огня: быстрые движения руками вверх-вниз синхронно с дыханием — 2 минуты. Потом замрите и почувствуйте как горит тело.',
+    'Один кладёт руку на живот партнёра ниже пупка — область жизненной силы в даосской традиции. Просто держит с теплом. 5 минут — меняетесь.',
+    'Встаньте, поднимите руки вверх — потянитесь к небу. Потом медленно наклонитесь к земле. 3 раза вместе.',
+    'Поблагодарите своё тело: мысленно пройдите по всему телу и скажите «спасибо» каждой части. Потом поблагодарите партнёра одним прикосновением.',
+  ]},
+  kontakt:{name:'Контакт',emoji:'💬',color:'kontakt',
+    cards:[
+    'Сядьте напротив. 3 минуты полной тишины — только смотрите в глаза. Никаких слов. Просто присутствие.',
+    'Скажите: «Прямо сейчас я вижу тебя.» Пауза. Партнёр: «Прямо сейчас я чувствую что ты меня видишь.» Повторите 3 раза — каждый раз медленнее.',
+    'По очереди заканчивайте фразу: «Сейчас рядом с тобой я чувствую себя…» Без пауз, первое что приходит. 5 раундов каждый.',
+    'Три правды: каждый называет три вещи которые правда прямо сейчас. «Моё тело сейчас… Я чувствую… Я думаю…»',
+    'Что было бы твоим идеальным днём? Описывайте детально — от пробуждения до сна. Партнёр слушает и не перебивает.',
+    'Закончите фразу по очереди — 7 раз каждый: «Я никогда никому не говорил(а) что…»',
+    'ННО-практика: «Когда (факт) — я почувствовал(а) (эмоция) — потому что мне важно (потребность).» Без обвинений.',
+    '«Что тебе сейчас нужно от меня?» — один спрашивает, второй отвечает честно. Потом: «Могу ли я это дать?» Меняетесь.',
+    'Каждый пишет на бумаге три вещи которые ценит в партнёре. Обменяйтесь листками. Прочитайте молча. Потом 2 минуты тишины.',
+    'Игра «Да»: один предлагает «Давай представим что мы…» Второй говорит «Да, и ещё…» Только согласие, 5 минут.',
+    'Ролевая минута: вы незнакомы. Познакомьтесь заново — как бы вы представились если бы были самой смелой версией себя?',
+    'Комплимент-цепочка: один говорит комплимент — второй принимает без «ну что ты» — просто «спасибо». И отвечает своим. 7 раундов.',
+    'Один флиртует — взглядом, жестом, словом. Второй позволяет принять это. 3 минуты — меняетесь.',
+    'Придумайте вместе место куда хотите попасть вдвоём. Опишите детально — что там, как пахнет, что вы там делаете.',
+    '«Мне с тобой легко когда…» — закончите фразу по 5 раз каждый. Слушайте без комментариев.',
+    '«Мне с тобой сложно когда…» — по 3 раза каждый. После каждого партнёр говорит только «спасибо что сказал(а)».',
+    '«Я прошу тебя…» — каждый формулирует одну реальную просьбу прямо сейчас. Конкретную и выполнимую.',
+    'Каждый называет три вещи которые восстанавливают его энергию — и три которые её забирают.',
+    '«Расскажи мне момент когда ты был(а) по-настоящему счастлив(а).» Рассказывает один — только слушайте. Меняетесь.',
+    '«Какой момент в нашей истории тебе особенно дорог?» Каждый называет свой — тот который первым пришёл в голову.',
+    '«Если бы ты мог(ла) вернуться в один день нашей истории — какой это был бы день?»',
+    'Каждый называет одну фантазию — что хотелось бы пережить вместе. Без осуждения, только любопытство.',
+    'Один говорит: «Ты меня удивляешь когда…» — 5 раз. Партнёр принимает молча. Меняетесь.',
+    'Сядьте близко. Каждый кладёт руку на своё сердце. Закройте глаза. По очереди вслух скажите одно слово что сейчас внутри.',
+    'Смотрите друг на друга и по очереди заканчивайте: «Я рад(а) что ты есть потому что…» 7 раз каждый.',
+    'Зеркало эмоций: один показывает эмоцию без слов — телом, лицом. Второй повторяет точно. Потом угадывает. 5 эмоций — меняетесь.',
+    'Один говорит: «Когда я рядом с тобой моё тело…» — только физические ощущения. 5 наблюдений. Меняетесь.',
+    'Практика «достаточно»: по очереди говорите «Ты достаточно…» и называете качество. 7 раз каждый.',
+    'Каждый заканчивает: «Сегодня я благодарен(на) тебе за…» Одна конкретная вещь — именно сегодня.',
+    'Один говорит: «Я вижу в тебе…» — что-то что партнёр сам в себе не замечает. Партнёр принимает молча. Меняетесь.',
+  ]},
+  kasanie:{name:'Касание',emoji:'✋',color:'kasanie',
+    cards:[
+    {z:'Затылок',s:'Одна рука мягко обхватывает — без давления, просто держит',e:'Безопасность — представь что твоя рука говорит «я здесь»',t:'5 минут — меняетесь'},
+    {z:'Партнёр называет место где сейчас напряжение',s:'Тёплое дыхание — поднеси губы в 2–3 см и медленно выдыхай',e:'Растворение — с каждым выдохом напряжение уходит',t:'3 минуты — меняетесь'},
+    {z:'Внутренняя сторона запястья',s:'Один палец, едва касаясь, очень медленно — от запястья к локтю и обратно',e:'Пробуждение — буди каждый нерв, каждую клетку',t:'4 минуты — меняетесь'},
+    {z:'Партнёр показывает жестом — не словами',s:'Ты выбираешь — ладонь, пальцы, дыхание, губы',e:'Интуиция — делай то что чувствуешь прямо сейчас',t:'Пока оба не почувствуют что достаточно'},
+    {z:'Стопы',s:'Большие пальцы медленно надавливают на середину стопы — держат 10 секунд, отпускают',e:'Заземление — представь как энергия через стопы уходит в землю',t:'7 минут — меняетесь'},
+    {z:'Партнёр называет зону которую никогда не просил трогать',s:'Очень медленно, очень бережно — как будто впервые',e:'Открытие — ты исследователь незнакомой территории',t:'5 минут — меняетесь'},
+    {z:'Шея сбоку',s:'Тёплые губы — не поцелуй, просто прикосновение и задержка',e:'Нежность — никуда не торопись, просто будь там',t:'3 минуты — меняетесь'},
+    {z:'Партнёр называет первое место на теле которое пришло в голову',s:'Лёгкие постукивания подушечками пальцев — как дождь',e:'Игра — ритм меняется неожиданно, то быстрее то медленнее',t:'4 минуты — меняетесь'},
+    {z:'Лопатки',s:'Основание ладони медленно движется по кругу — большие медленные круги',e:'Раскрытие — представь как за лопатками раскрываются крылья',t:'5 минут — меняетесь'},
+    {z:'Партнёр называет место где хочет почувствовать силу',s:'Твёрдое удерживающее давление — обе руки, без движения',e:'Сила — передавай уверенность через ладони',t:'3 минуты — меняетесь'},
+    {z:'Внутренняя сторона бедра',s:'Один палец, едва касаясь — останавливайся неожиданно, меняй скорость',e:'Игра — следи за реакцией тела партнёра',t:'5 минут — меняетесь'},
+    {z:'Партнёр показывает место которое хочет согреть',s:'Потри ладони чтобы разогреть — потом накрой это место',e:'Тепло — представь что из рук течёт золотой свет',t:'5 минут — меняетесь'},
+    {z:'Позвоночник',s:'Подушечки пальцев вдоль позвонков снизу вверх — очень медленно',e:'Пробуждение кундалини — с каждым сантиметром энергия поднимается выше',t:'7 минут — меняетесь'},
+    {z:'Партнёр называет место где сейчас холодно или пусто',s:'Тёплое дыхание и ладонь сверху — дыши в своём ритме',e:'Наполнение — представляй как пустота заполняется теплом',t:'5 минут — меняетесь'},
+    {z:'Грудная клетка — область сердца',s:'Одна ладонь — без движения, просто вес и тепло',e:'Благодарность — внутренне говори партнёру спасибо за что-то конкретное',t:'5 минут — меняетесь'},
+    {z:'Партнёр закрывает глаза — ты сам выбираешь зону',s:'Губы — лёгкое прикосновение, просто тепло',e:'Сюрприз — партнёр не знает куда и когда',t:'5 минут'},
+    {z:'Ладони',s:'Большие пальцы медленно массируют центр ладони по часовой стрелке',e:'Активация — в даосской традиции центр ладони связан с сердцем',t:'5 минут — меняетесь'},
+    {z:'Партнёр называет место для максимально медленного исследования',s:'Только один палец — как будто рисуешь карту незнакомой страны',e:'Любопытство — никакой цели, только исследование',t:'7 минут — меняетесь'},
+    {z:'Виски и лоб',s:'Подушечки пальцев — лёгкие круговые движения, почти невесомые',e:'Покой — представь как мысли замедляются и растворяются',t:'5 минут — меняетесь'},
+    {z:'Партнёр говорит место где хочет почувствовать нежность',s:'Тыльная сторона руки — медленные поглаживания',e:'Нежность — как будто касаешься самого хрупкого существа на свете',t:'5 минут — меняетесь'},
+    {z:'Живот — ниже пупка',s:'Обе тёплые ладони — по часовой стрелке, большие медленные круги',e:'Пробуждение — это центр жизненной силы в тантре и даосизме',t:'7 минут — меняетесь'},
+    {z:'Партнёр показывает жестом и закрывает глаза',s:'Чередуй — ладонь, пальцы, дыхание. Меняй каждые 30 секунд',e:'Разнообразие — пусть тело не знает что будет следующим',t:'7 минут — меняетесь'},
+    {z:'Ключицы и плечи',s:'Большие пальцы медленно движутся по ключицам от центра к плечам',e:'Освобождение — здесь часто живёт ответственность и груз',t:'5 минут — меняетесь'},
+    {z:'Партнёр называет место где хочет почувствовать твою энергию — не прикосновение',s:'Рука в 3–5 см от тела — без касания, медленно движется над этим местом',e:'Передача — из ладони течёт то что партнёру нужно',t:'5 минут — меняетесь'},
+    {z:'Внутренняя сторона локтевого сгиба',s:'Губы — очень медленное касание, почти не двигаясь',e:'Чувственность — одно из самых чувствительных мест на теле',t:'3 минуты — меняетесь'},
+    {z:'Партнёр называет место где никогда не было прикосновения с намерением',s:'Ты выбираешь — но делай это как ритуал, с полным вниманием',e:'Священность — каждый сантиметр тела заслуживает внимания',t:'7 минут — меняетесь'},
+    {z:'Поясница',s:'Основания ладоней — тёплое давление, без движения',e:'Опора — здесь живёт усталость от того что мы несём',t:'7 минут — меняетесь'},
+    {z:'Уши и область за ушами',s:'Большой и указательный палец медленно проходят по краю уха сверху вниз',e:'Пробуждение — в аюрведе ухо содержит точки всего тела',t:'4 минуты — меняетесь'},
+    {z:'Партнёр называет место где хочет принять максимум твоего внимания',s:'Всё что хочешь — руки, губы, дыхание, голос рядом',e:'Полное присутствие — ничего кроме этого места и этого момента',t:'10 минут — меняетесь'},
+    {z:'Всё тело — от стоп до макушки',s:'Руки в 3–5 см над телом — без касания, медленно снизу вверх',e:'Интеграция — собери всё тело партнёра в единое целое',t:'7 минут — меняетесь'},
+  ]}
+};
+
+let route=[], cur=0, flipped=false, selDecks=[], lastMode='';
+const $=id=>document.getElementById(id);
+const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=0|Math.random()*(i+1);[b[i],b[j]]=[b[j],b[i]];}return b;};
+
+function goTo(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function toggleDeck(n,el){
+  el.classList.toggle('selected');
+  if(selDecks.includes(n)) selDecks=selDecks.filter(d=>d!==n);
+  else selDecks.push(n);
+  const btn=$('btn-start-manual');
+  btn.disabled=!selDecks.length;
+  btn.textContent=selDecks.length?'Начать маршрут →':'Выбери хотя бы одну';
+}
+
+function rnd(arr){return arr[Math.floor(Math.random()*arr.length)];}
+
+function buildRoute(decks){
+  return decks.map(dk=>({deckKey:dk, card:rnd(DECKS[dk].cards)}));
+}
+
+function startSpontan(){
+  lastMode='spontan';
+  route=buildRoute(['telo','energy','kontakt','kasanie']);
+  cur=0; flipped=false;
+  buildRouteStrip(); renderCard(); goTo('s-game');
+}
+
+function startManual(){
+  if(!selDecks.length) return;
+  lastMode='manual';
+  route=buildRoute(selDecks);
+  cur=0; flipped=false;
+  buildRouteStrip(); renderCard(); goTo('s-game');
+}
+
+function buildRouteStrip(){
+  const strip=$('route-strip');
+  strip.innerHTML='';
+  route.forEach((item,i)=>{
+    const dk=item.deckKey;
+    const di=DECKS[dk];
+    if(i>0){
+      const line=document.createElement('div');
+      line.className='route-line'; line.id='rline-'+i;
+      strip.appendChild(line);
+    }
+    const dot=document.createElement('div');
+    dot.className='route-dot '+dk+'-dot'+(i===0?' active':'');
+    dot.id='rdot-'+i; dot.textContent=di.emoji; dot.title=di.name;
+    dot.onclick=()=>jumpTo(i);
+    strip.appendChild(dot);
+  });
+}
+
+function updateRouteStrip(){
+  route.forEach((_,i)=>{
+    const dot=$('rdot-'+i);
+    if(!dot) return;
+    dot.classList.remove('active','done');
+    if(i<cur) dot.classList.add('done');
+    else if(i===cur) dot.classList.add('active');
+    const line=$('rline-'+i);
+    if(line) line.classList.toggle('done-line',i<=cur);
+  });
+}
+
+function jumpTo(i){ cur=i; flipped=false; renderCard(); }
+
+function getBackIllus(dk, card) {
+  const pool = BACK_ILLUS[dk] || BACK_ILLUS.telo;
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+function renderCard(){
+  const item=route[cur];
+  const dk=item.deckKey;
+  const di=DECKS[dk];
+  const c=item.card;
+
+  document.getElementById('g-title').textContent=di.emoji+' '+di.name;
+  document.getElementById('g-prog').textContent=(cur+1)+' из '+route.length;
+  document.getElementById('shirt-bg').className='shirt-bg shirt-'+di.color;
+  document.getElementById('shirt-emoji').textContent=di.emoji;
+  document.getElementById('shirt-name').textContent=di.name;
+  document.getElementById('shirt-sub').textContent='Карточка '+(cur+1);
+
+  // Pose silhouette
+  document.getElementById('pose-wrap').innerHTML = getPose(dk);
+
+  const back=document.getElementById('fback');
+  const illus = getBackIllus(dk, c);
+  if(typeof c==='object'){
+    back.innerHTML=`<div class="back-label ${di.color}">${di.emoji} ${di.name}</div>
+    <div class="csec"><div class="slabel">Зона</div><div class="stext">${c.z}</div></div>
+    <div class="cdiv"></div>
+    <div class="csec"><div class="slabel">Способ</div><div class="stext">${c.s}</div></div>
+    <div class="cdiv"></div>
+    <div class="csec"><div class="slabel">Энергия</div><div class="stext">${c.e}</div></div>
+    <div class="ctime">⏱ ${c.t}</div>
+    <div class="back-illus">${illus}</div>`;
+  } else {
+    back.innerHTML=`<div class="back-label ${di.color}">${di.emoji} ${di.name}</div>
+    <div class="back-main">${c}</div>
+    <div class="back-illus">${illus}</div>`;
+  }
+
+  const pct=Math.round(((cur+1)/route.length)*100);
+  document.getElementById('pbar').style.width=pct+'%';
+  document.getElementById('pbar-label').textContent=(cur+1)+' / '+route.length;
+
+  const fc=document.getElementById('fcard');
+  fc.classList.remove('flipped');
+  flipped=false;
+  fc.classList.remove('card-anim');
+  void fc.offsetWidth;
+  fc.classList.add('card-anim');
+  updateRouteStrip();
+}
+
+function flipCard(){
+  const fc=document.getElementById('fcard');
+  if(!flipped){ fc.classList.add('flipped'); flipped=true; }
+  else { fc.classList.remove('flipped'); flipped=false; }
+}
+
+function nextCard(){
+  if(cur>=route.length-1){ goTo('s-finale'); return; }
+  cur++; flipped=false; renderCard();
+}
+
+function prevCard(){
+  if(cur>0){ cur--; flipped=false; renderCard(); }
+}
+
+function playAgain(){
+  if(lastMode==='spontan') startSpontan();
+  else { selDecks=[]; document.querySelectorAll('.dc').forEach(el=>el.classList.remove('selected')); goTo('s-pick'); }
+}
+
+
+</script>
+</body>
+</html>
